@@ -3,10 +3,12 @@ package com.bankapp.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 
 public class BankAccount {
-
-    // accountNumber, customerId, accountType, balance, currency, status, createdAt
 
     private final String accountNumber;
     private final String customerId;
@@ -16,6 +18,8 @@ public class BankAccount {
     private String status;
     private final LocalDateTime createdAt;
 
+    private final List<Transaction> transactions = new ArrayList<>();
+
     public BankAccount(
             String accountNumber,
             String customerId,
@@ -24,12 +28,17 @@ public class BankAccount {
             String currency,
             String status,
             LocalDateTime createdAt) {
+
         if (accountNumber == null || accountNumber.isBlank()) {
             throw new IllegalArgumentException("Account number cannot be empty");
         }
 
         if (customerId == null || customerId.isBlank()) {
             throw new IllegalArgumentException("Customer ID cannot be empty");
+        }
+
+        if (accountType == null || accountType.isBlank()) {
+            throw new IllegalArgumentException("Account type cannot be empty");
         }
 
         if (balance == null || balance.compareTo(BigDecimal.ZERO) < 0) {
@@ -40,10 +49,6 @@ public class BankAccount {
             throw new IllegalArgumentException("Currency cannot be empty");
         }
 
-        if (accountType == null || accountType.isBlank()) {
-            throw new IllegalArgumentException("Account type cannot be empty");
-        }
-
         if (status == null || status.isBlank()) {
             throw new IllegalArgumentException("Account status cannot be empty");
         }
@@ -51,6 +56,7 @@ public class BankAccount {
         if (createdAt == null) {
             throw new IllegalArgumentException("Creation date cannot be null");
         }
+
         this.accountNumber = accountNumber;
         this.customerId = customerId;
         this.accountType = accountType;
@@ -59,6 +65,8 @@ public class BankAccount {
         this.status = status;
         this.createdAt = createdAt;
     }
+
+    // GETTERS
 
     public String getAccountNumber() {
         return accountNumber;
@@ -88,39 +96,92 @@ public class BankAccount {
         return createdAt;
     }
 
-    public void deposit(BigDecimal amount) {
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Deposit amount must be positive");
-        }
+    // DEPOSIT
 
+    public void deposit(BigDecimal amount) {
+        deposit(amount, "DEPOSIT", "Money deposited");
+    }
+
+    public void deposit(
+            BigDecimal amount,
+            String transactionType,
+            String description) {
+
+        validateTransaction(amount, transactionType);
+
+        Transaction transaction = new Transaction(
+                UUID.randomUUID().toString(),
+                accountNumber,
+                transactionType,
+                amount,
+                LocalDateTime.now(),
+                description
+        );
+
+        transactions.add(transaction);
         balance = balance.add(amount);
     }
 
-
-
+    // WITHDRAW
 
     public void withdraw(BigDecimal amount) {
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Withdrawal amount must be positive");
-        }
+        withdraw(amount, "WITHDRAWAL", "Money withdrawn");
+    }
+
+    public void withdraw(
+            BigDecimal amount,
+            String transactionType,
+            String description) {
+
+        validateTransaction(amount, transactionType);
 
         if (balance.compareTo(amount) < 0) {
             throw new IllegalArgumentException("Insufficient funds");
         }
 
+        Transaction transaction = new Transaction(
+                UUID.randomUUID().toString(),
+                accountNumber,
+                transactionType,
+                amount,
+                LocalDateTime.now(),
+                description
+        );
+
+        transactions.add(transaction);
         balance = balance.subtract(amount);
     }
 
+    // VALIDATION
 
+    private void validateTransaction(
+            BigDecimal amount,
+            String transactionType) {
 
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Transaction amount must be positive");
+        }
 
+        if (transactionType == null || transactionType.isBlank()) {
+            throw new IllegalArgumentException("Transaction type cannot be empty");
+        }
+    }
 
+    // TRANSACTION HISTORY
 
+    public void addTransaction(Transaction transaction) {
+        if (transaction == null) {
+            throw new IllegalArgumentException("Transaction cannot be null");
+        }
 
+        transactions.add(transaction);
+    }
 
+    public List<Transaction> getTransactions() {
+        return Collections.unmodifiableList(transactions);
+    }
 
-
-
-
-
+    public int getTransactionCount() {
+        return transactions.size();
+    }
 }
