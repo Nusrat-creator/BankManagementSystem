@@ -1,0 +1,67 @@
+### Health check
+GET http://localhost:8080/health
+
+### List accounts
+GET http://localhost:8080/accounts
+
+### Get the demo account
+GET http://localhost:8080/accounts/ACC-10001
+
+### Get a customer
+GET http://localhost:8080/customers/CUST-0001
+
+### Create an account
+POST http://localhost:8080/accounts
+Content-Type: application/json
+
+{
+  "accountNumber": "ACC-10002",
+  "customerId": "CUST-0001",
+  "accountType": "SAVINGS",
+  "balance": 100,
+  "currency": "AZN",
+  "status": "ACTIVE"
+}
+
+### Deposit money
+POST http://localhost:8080/accounts/ACC-10001/deposit
+Content-Type: application/json
+
+{
+  "amount": 50
+}
+
+### Withdraw money
+POST http://localhost:8080/accounts/ACC-10001/withdraw
+Content-Type: application/json
+
+{
+  "amount": 25
+}
+
+### Transfer money
+POST http://localhost:8080/transfers
+Content-Type: application/json
+
+{
+  "sourceAccountNumber": "ACC-10001",
+  "destinationAccountNumber": "ACC-10002",
+  "amount": 10
+}
+
+### Account transaction history
+GET http://localhost:8080/accounts/ACC-10001/transactions
+
+### Customer transaction history
+GET http://localhost:8080/customers/CUST-0001/transactions
+
+### Block an account
+PUT http://localhost:8080/accounts/ACC-10002
+Content-Type: application/json
+
+{
+  "status": "BLOCKED"
+}
+
+### Close account (requires zero balance)
+DELETE http://localhost:8080/accounts/ACC-10002

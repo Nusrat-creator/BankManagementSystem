@@ -1,93 +1,162 @@
 # Banking Management System
 
-A small Java banking application demonstrating customer loading from a CSV file and in-memory customer and account management. The current entry point loads customers, adds them to a `Bank`, looks up the first customer, and opens an example savings account.
+A Core Java banking backend built as a learning project. It uses the Java built-in HTTP server, a small JSON reader/writer, and concurrent in-memory storage.
+
+> This is an educational project, not a production banking platform. It does not implement authentication, authorization, TLS termination, fraud controls, regulated audit requirements, or production-grade operational safeguards.
 
 ## Requirements
 
-- JDK 25 or later. The Maven compiler release is configured as `25` in `pom.xml`.
-- Apache Maven 3.x.
+- JDK 21 or later
+- Apache Maven 3.9 or later for packaging
 
-## Build and run
+The source is written for Java 21 and should also run on later JDKs.
 
-From the project root, compile the application and resolve its dependencies with Maven:
+## Run
 
-```shell
-mvn clean compile
+```bash
+mvn clean package
+java --add-modules jdk.httpserver -jar target/banking-management-system-2.0.1.jar
 ```
 
-To run the current demonstration, open the project in an IDE such as IntelliJ IDEA, allow it to import the Maven project, and run `com.bankapp.Main`. Run it with the project root as the working directory: the customer repository currently resolves `customers_500-v3.csv` relative to that directory.
+The application loads the synthetic customers bundled in `resources/data/customers.csv`, creates a starter account (`ACC-10001`) for `CUST-0001`, and starts the HTTP server on port `8080`.
 
-The application prints the number of loaded customers and a short sample, then demonstrates customer lookup and opens one in-memory account. It is not yet a persistent banking application: accounts created by the demo are not saved to a file or database.
+Change the port with the `BANK_PORT` environment variable.
+
+On Windows PowerShell:
+
+```powershell
+$env:BANK_PORT = "8081"
+java --add-modules jdk.httpserver -jar target/banking-management-system-2.0.1.jar
+```
+
+On Linux/macOS:
+
+```bash
+BANK_PORT=8081 java --add-modules jdk.httpserver -jar target/banking-management-system-2.0.1.jar
+```
+
+The in-memory data is lost when the application stops.
+
+## API endpoints
+
+Base URL: `http://localhost:8080`
+
+| Method | Endpoint | Description | Success |
+|---|---|---|---:|
+| GET | `/health` | Server health check | 200 |
+| GET | `/accounts` | List accounts | 200 |
+| POST | `/accounts` | Create an account | 201 |
+| GET | `/accounts/{accountNumber}` | Get account details | 200 |
+| PUT | `/accounts/{accountNumber}` | Change status to `ACTIVE` or `BLOCKED` | 200 |
+| DELETE | `/accounts/{accountNumber}` | Close an account with zero balance | 204 |
+| POST | `/accounts/{accountNumber}/deposit` | Deposit money | 200 |
+| POST | `/accounts/{accountNumber}/withdraw` | Withdraw money | 200 |
+| GET | `/accounts/{accountNumber}/transactions` | List account transactions | 200 |
+| GET | `/customers/{customerId}` | Get customer details | 200 |
+| GET | `/customers/{customerId}/transactions` | List customer transactions | 200 |
+| POST | `/transfers` | Transfer money between accounts | 200 |
+
+Example create-account request:
+
+```http
+POST /accounts
+Content-Type: application/json
+
+{
+  "accountNumber": "ACC-10002",
+  "customerId": "CUST-0001",
+  "accountType": "SAVINGS",
+  "balance": 100,
+  "currency": "AZN",
+  "status": "ACTIVE"
+}
+```
+
+Example transfer request:
+
+```http
+POST /transfers
+Content-Type: application/json
+
+{
+  "sourceAccountNumber": "ACC-10001",
+  "destinationAccountNumber": "ACC-10002",
+  "amount": 10
+}
+```
+
+`requests.http` contains ready-to-run examples for IntelliJ IDEA HTTP Client or another compatible editor.
+
+## Error responses
+
+The API returns JSON error objects with a status code:
+
+```json
+{
+  "status": 404,
+  "error": "Account not found: ACC-UNKNOWN"
+}
+```
+
+Implemented status codes include 400 (invalid input/JSON), 404 (unknown customer/account/route), 405 (unsupported method), 409 (business conflict such as duplicate account, blocked account, or insufficient funds), and 500 (unexpected internal failure).
 
 ## Project layout
 
 ```text
-BankManagementSystem/
+BankingManagementSystem/
 ├── pom.xml
 ├── README.md
-├── customers_500-v3.csv
-├── bank_accounts_500.csv
-├── transactions.csv
-└── src/
-    └── com/
-        └── bankapp/
-            ├── Main.java
-            ├── model/
-            │   ├── BankAccount.java
-            │   └── Customer.java
-            ├── repository/
-            │   └── CustomerRepository.java
-            └── service/
-                └── Bank.java
+├── requests.http
+├── .env.example
+├── scripts/
+│   ├── run.sh
+│   ├── run.bat
+│   ├── test.sh
+│   └── test.bat
+├── resources/
+│   └── data/customers.csv
+├── src/com/bankapp/
+│   ├── Main.java
+│   ├── exception/
+│   ├── http/
+│   │   ├── ApiJson.java
+│   │   ├── BankApiHandler.java
+│   │   └── BankHttpServer.java
+│   ├── model/
+│   ├── repository/
+│   ├── service/
+│   └── util/
+└── test/com/bankapp/
 ```
 
-`src` is configured as the Maven source directory. Java packages follow the same hierarchy:
+The Java source folder intentionally remains `src/com/bankapp`, matching the layout of the project you uploaded. The complete HTTP implementation is in `src/com/bankapp/http/`.
 
-- `com.bankapp.Main` is the application entry point and wires together the repository and service for the demo.
-- `com.bankapp.model.Customer` represents customer identity and contact information, including a `LocalDate` date of birth.
-- `com.bankapp.model.BankAccount` represents an account and includes basic positive-amount deposit and withdrawal operations. Money is represented with `BigDecimal`.
-- `com.bankapp.repository.CustomerRepository` reads customer rows from CSV and converts each row into a `Customer`.
-- `com.bankapp.service.Bank` keeps customers and accounts in in-memory maps, checks for duplicate IDs/account numbers, supports lookups, and opens accounts for known customers.
+## Test
 
-## CSV data files
+The repository includes dependency-free service and HTTP smoke tests.
 
-The repository currently contains three CSV datasets:
+Linux/macOS:
 
-| File | Header fields | Current use |
-| --- | --- | --- |
-| `customers_500-v3.csv` | `name`, `Surname`, `father name`, `unique id`, `gender`, `homeadress`, `phoneNumber`, `email`, `dateOfBirth` | Loaded by `CustomerRepository`. The first line is treated as a header and skipped. |
-| `bank_accounts_500.csv` | `accountNumber`, `customerId`, `accountType`, `balance`, `currency`, `status`, `createdAt` | Present as sample data; no account CSV reader/writer is implemented yet. |
-| `transactions.csv` | `transactionId`, `accountNumber`, `transactionType`, `amount`, `timestamp`, `description` | Present as sample data; transaction models and CSV processing are not implemented yet. |
-
-The customer CSV's `dateOfBirth` value is parsed with `LocalDate.parse`, so it is expected in ISO format (`yyyy-MM-dd`). The account dataset uses the same date format for `createdAt`; transaction timestamps use an ISO local date-time format. Numeric values in these files use a decimal point. The customer address field may contain commas and is quoted in the CSV; use a CSV parser rather than splitting rows on commas.
-
-CSV files are currently read-only inputs from the application's perspective. `CustomerRepository` reads all rows into memory, skips one header line, and maps the columns by position. The current implementation assumes each row has all expected columns and valid values; malformed or incomplete rows can cause parsing errors. Keep the header and column order aligned with the mapping unless the repository is updated.
-
-## OpenCSV dependency
-
-The project uses **OpenCSV**, an external Java library, to parse CSV data. It is managed by Maven in `pom.xml`, so there is no need to download or copy the library manually:
-
-```xml
-<dependency>
-    <groupId>com.opencsv</groupId>
-    <artifactId>opencsv</artifactId>
-    <version>5.9</version>
-</dependency>
+```bash
+./scripts/test.sh
 ```
 
-`CustomerRepository` uses OpenCSV's `CSVReader` and `CSVReaderBuilder`. OpenCSV handles CSV quoting and embedded commas, while Maven downloads OpenCSV and its transitive dependencies and makes them available on the project's compile/runtime classpath.
+Windows:
 
-## Current scope and next implementation steps
+```bat
+scripts\test.bat
+```
 
-Implemented now:
+The test runner compiles the source with `javac` and exercises deposits, withdrawals, insufficient-funds handling, transfers, account status, concurrent withdrawals, and HTTP endpoints on an ephemeral local port.
 
-- Load customer records from `customers_500-v3.csv`.
-- Add customers to an in-memory bank and find them by customer ID.
-- Open an account for an existing customer and find accounts by account number.
-- Deposit to and withdraw from a `BankAccount` with basic amount and balance checks.
+## Design notes
 
-Not implemented yet:
+- `BankService` defines the banking operations used by the HTTP layer.
+- `Bank` is the in-memory implementation and uses `ConcurrentHashMap` plus synchronized account operations.
+- `BankApiHandler` maps HTTP routes to service operations.
+- `Json` handles the JSON subset used by this API without an additional compile-time library.
+- `CustomerRepository` loads the bundled demonstration customers from the classpath.
 
-- Reading or writing `bank_accounts_500.csv` and `transactions.csv`.
-- Transaction processing, transfers, persistence, or a user interface.
-- Automated tests and robust validation/reporting for malformed CSV rows.
+## Security and production limitations
+
+This project is intentionally an educational backend. Before any real deployment, add authentication and authorization, HTTPS, request rate limiting, robust audit trails, idempotency keys for money-moving requests, secrets management, monitoring, and a security review. Never load or publish real customer personal data in the demo CSV.

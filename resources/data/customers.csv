@@ -1,0 +1,5 @@
+name,surname,fatherName,customerId,gender,homeAddress,phoneNumber,email,dateOfBirth
+Alex,Example,Jordan,CUST-0001,OTHER,Sample address 1,+0000000001,alex.example@example.invalid,1998-04-12
+Sam,Sample,Taylor,CUST-0002,OTHER,Sample address 2,+0000000002,sam.sample@example.invalid,2000-08-23
+Jamie,Demo,Morgan,CUST-0003,OTHER,Sample address 3,+0000000003,jamie.demo@example.invalid,1995-01-30
+Casey,Test,Riley,CUST-0004,OTHER,Sample address 4,+0000000004,casey.test@example.invalid,2002-11-05
